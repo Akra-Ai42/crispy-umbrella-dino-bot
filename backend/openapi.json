@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DinoBot Fact-Check API",
-    "version": "1.0.0"
+    "version": "2.0.0"
   },
   "paths": {
     "/api/chat": {
@@ -36,6 +36,96 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/stream": {
+      "post": {
+        "summary": "Chat Stream",
+        "operationId": "chat_stream_api_chat_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tts": {
+      "post": {
+        "summary": "Tts Endpoint",
+        "operationId": "tts_endpoint_api_tts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TTSInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/parent/summary": {
+      "get": {
+        "summary": "Parent Summary",
+        "operationId": "parent_summary_api_parent_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParentSummary"
                 }
               }
             }
@@ -87,19 +177,16 @@
           "message": {
             "type": "string",
             "title": "Message",
-            "description": "Message de l'utilisateur",
             "default": ""
           },
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Prénom de l'enfant",
             "default": ""
           },
           "age": {
             "type": "integer",
             "title": "Age",
-            "description": "Âge de l'enfant",
             "default": 0
           }
         },
@@ -111,6 +198,40 @@
           "response": {
             "type": "string",
             "title": "Response"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "lang": {
+            "type": "string",
+            "title": "Lang",
+            "default": "fr"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
           }
         },
         "type": "object",
@@ -147,6 +268,11 @@
             "type": "string",
             "title": "Llm",
             "default": "unknown"
+          },
+          "tts": {
+            "type": "string",
+            "title": "Tts",
+            "default": "off"
           }
         },
         "type": "object",
@@ -154,6 +280,61 @@
           "status"
         ],
         "title": "Health"
+      },
+      "ParentChild": {
+        "properties": {
+          "child": {
+            "type": "string",
+            "title": "Child"
+          },
+          "messages": {
+            "type": "integer",
+            "title": "Messages"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "child",
+          "messages"
+        ],
+        "title": "ParentChild"
+      },
+      "ParentSummary": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/ParentChild"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "type": "object",
+        "title": "ParentSummary"
+      },
+      "TTSInput": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TTSInput"
       },
       "ValidationError": {
         "properties": {

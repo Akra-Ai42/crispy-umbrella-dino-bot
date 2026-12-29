@@ -1,6 +1,7 @@
-"""Adaptateur LLM : Together AI via httpx. Implémente LLMPort."""
+"""Adaptateur LLM : OpenRouter (compatible OpenAI/Together) via httpx. generate + stream."""
+import json
 import logging
-from typing import Sequence
+from typing import Sequence, AsyncIterator
 
 import httpx
 
@@ -10,29 +11,47 @@ from ..core.ports import Message
 logger = logging.getLogger("DinoBot")
 
 
-class TogetherLLM:
+class OpenRouterLLM:
     def __init__(self, settings: Settings):
         self.s = settings
 
+    def _headers(self):
+        return {"Authorization": f"Bearer {self.s.llm_api_key}", "Content-Type": "application/json"}
+
+    def _payload(self, messages, stream):
+        return {
+            "model": self.s.model, "messages": list(messages),
+            "temperature": self.s.temperature, "max_tokens": self.s.max_tokens, "stream": stream,
+        }
+
     async def generate(self, messages: Sequence[Message]) -> str:
-        if not self.s.together_api_token:
-            logger.warning("Aucune clé API_TOKEN_TOGETHER : réponse générique renvoyée.")
+        if not self.s.llm_api_key:
+            logger.warning("Pas de clé LLM : réponse générique.")
             return ""
-
         async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                self.s.together_api_url,
-                headers={"Authorization": f"Bearer {self.s.together_api_token}"},
-                json={
-                    "model": self.s.model,
-                    "messages": list(messages),
-                    "temperature": self.s.temperature,
-                    "max_tokens": self.s.max_tokens,
-                },
-                timeout=self.s.request_timeout,
-            )
-
-        if resp.status_code != 200:
-            logger.error("Together AI a répondu %s : %s", resp.status_code, resp.text[:200])
+            r = await client.post(self.s.llm_api_url, headers=self._headers(),
+                                  json=self._payload(messages, False), timeout=self.s.request_timeout)
+        if r.status_code != 200:
+            logger.error("LLM %s : %s", r.status_code, r.text[:200])
             return ""
-        return resp.json()["choices"][0]["message"]["content"].strip()
+        return r.json()["choices"][0]["message"]["content"].strip()
+
+    async def stream(self, messages: Sequence[Message]) -> AsyncIterator[str]:
+        if not self.s.llm_api_key:
+            yield ""
+            return
+        async with httpx.AsyncClient(timeout=self.s.request_timeout) as client:
+            async with client.stream("POST", self.s.llm_api_url, headers=self._headers(),
+                                     json=self._payload(messages, True)) as r:
+                async for line in r.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        delta = json.loads(data)["choices"][0]["delta"].get("content")
+                    except Exception:
+                        delta = None
+                    if delta:
+                        yield delta

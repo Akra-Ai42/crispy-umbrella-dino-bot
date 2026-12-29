@@ -1,25 +1,31 @@
 # Carnet de bord — Dino (backend)
 
-## chantier/back/dino — durcissement POC → prod
+## chantier/back/dino
 
 ### Brique 1 — Archi hexagonale
-- **Décision** : éclater `backend/main.py` (164 lignes) en `core/` (domaine) + `adapters/` (I/O).
-  - core = schemas, safety (bouclier enfants), persona, ports, service
-  - adapters = llm (Together / OpenRouter via httpx), memory (historique RAM)
-- Contrat d'API **inchangé** : `POST /api/chat`, `GET /api/health` (+ alias `/health`).
+- `main.py` (POC, 164 l.) éclaté en `core/` (domaine) + `adapters/` (I/O).
+- Contrat d'API de base **inchangé** : `POST /api/chat`, `GET /api/health` (+ `/health`).
 
 ### Brique 2 — Durcissement
-- **CORS** : `allow_origins=["*"]` → liste blanche depuis `ALLOWED_ORIGINS`.
-- **Secrets** : tout via `.env` (+ `.env.example`). Rien en dur.
-- **requirements.txt dégraissé** : retiré mongo/motor/boto3/pandas/numpy/jose/bcrypt
-  (importés nulle part dans le code réel).
-- Fallbacks d'erreur **en personnage** conservés (« Par mes écailles ! »).
+- CORS en liste blanche (`ALLOWED_ORIGINS`), secrets via `.env`.
+- `requirements.txt` dégraissé (retiré mongo/boto3/pandas/jose inutilisés).
+- Fallbacks d'erreur **en personnage** conservés.
 
 ### Brique 3 — Tests + contrat
-- **pytest** : 14 tests verts (safety, persona, service, api), LLM mocké (zéro réseau).
-- **openapi.json** généré et versionné.
+- pytest (safety, persona, service, api), LLM mocké. openapi.json versionné.
+
+### Brique 4 — Features UX (v2)
+- **LLM → OpenRouter** (`OPENROUTER_API_KEY`), modèle par défaut **Qwen 2.5 32B** (cible GPU interne). Adaptateur isolé.
+- **Verdict structuré** : réponse enrichie `{response, verdict, confidence, lang, suggestions}` — parsing robuste d'un format `VERDICT/RÉPONSE/REBONDS` (repli texte simple si absent).
+- **Streaming** `POST /api/chat/stream` (SSE) pour l'effet « typing ».
+- **Détection de langue** → répond en **arabe/darija** si l'enfant écrit en arabe.
+- **Questions-rebond** cliquables (champ `suggestions`).
+- **Voix de Dino** `POST /api/tts` (adaptateur compatible OpenAI, 503 si non configuré).
+- **Sécurité renforcée** : pré-filtre en **mots entiers + accents normalisés** (fini « guerre » qui bloque « Guerrero ») + **garde-fou de SORTIE** (on filtre aussi la réponse du modèle).
+- **Mémoire persistante** optionnelle (SQLite, `HISTORY_BACKEND=sqlite`), **prénom haché**, rétention configurable.
+- **Espace parent** `GET /api/parent/summary` (activité anonymisée).
+- **Anti-abus** : rate limiting par IP.
 
 ### Prochaine
-- Brancher l'adaptateur LLM sur **OpenRouter** (`OPENROUTER_API_KEY`), puis GPU stable → **Qwen 2.5 32B** (Rick), sans toucher au domaine.
-- Sécurité : pré-filtre en **mots entiers** + normalisation des accents.
-- Confidentialité : **hacher le prénom** au lieu de le stocker en clair.
+- Brancher OpenRouter sur le **vLLM du GPU interne** (Qwen local) quand le cluster est stable.
+- Front : consommer `verdict`/`suggestions`/stream (chantier front).
